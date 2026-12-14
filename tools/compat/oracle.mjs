@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import * as reference from 'mfm-js';
 import * as next from 'mfm-js-next';
+import { boundaries } from './boundaries.mjs';
 
 const drift = process.argv.includes('--drift');
 const seed = Number(process.env.MFM_DIFF_SEED ?? 0x4d464d);
@@ -120,7 +121,7 @@ let total = 0;
 let differences = 0;
 let serializedDifferences = 0;
 const shown = new Set();
-for (const test of inputs()) {
+for (const test of process.argv.includes('--boundaries') ? boundaries() : inputs()) {
     const expected = output(reference, test);
     if (drift) {
         const latest = output(next, test);

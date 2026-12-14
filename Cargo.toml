@@ -11,7 +11,10 @@ readme = "README.md"
 license = "MIT"
 keywords = ["misskey", "mfm", "fediverse", "markdown", "parser"]
 categories = ["parser-implementations", "text-processing"]
-include = ["/src/**", "/examples/**", "/README.md", "/README.zh-CN.md", "/CHANGELOG.md", "/LICENSE", "/licenses/**"]
+include = [
+    "/src/**", "/examples/**", "/tests/**", "/benches/**",
+    "/README.md", "/README.zh-CN.md", "/CHANGELOG.md", "/LICENSE", "/licenses/**",
+]
 publish = ["crates-io"]
 
 [dev-dependencies]

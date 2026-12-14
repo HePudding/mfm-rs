@@ -202,16 +202,27 @@ fn text_scans_stop_at_a_known_failed_label_boundary() {
     assert!(matches!(last.kind, NodeKind::EmojiCode("b")));
 }
 
-#[test]
-#[ignore = "requires npm ci --prefix tools/compat"]
-fn live_differential() {
+fn compare_live(args: &[&str]) -> usize {
     let mut child = Command::new("node")
         .arg("tools/compat/oracle.mjs")
+        .args(args)
         .stdout(Stdio::piped())
         .spawn()
         .expect("launch mfm-js with Node.js");
     let total = compare(BufReader::new(child.stdout.take().unwrap()));
     assert!(child.wait().unwrap().success());
-    assert!(total > 213);
     eprintln!("matched {total} ASTs and serializations against mfm-js 0.28.0");
+    total
+}
+
+#[test]
+#[ignore = "requires npm ci --prefix tools/compat"]
+fn live_differential() {
+    assert!(compare_live(&[]) > 213);
+}
+
+#[test]
+#[ignore = "requires npm ci --prefix tools/compat"]
+fn live_token_boundaries() {
+    assert_eq!(compare_live(&["--boundaries"]), 1_779_057);
 }

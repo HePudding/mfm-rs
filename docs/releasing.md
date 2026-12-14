@@ -15,8 +15,9 @@ A push, merge or tag does not publish a crate.
    [differential suite](compatibility.md) and compare
    [benchmarks](benchmarking.md). Verify all OS jobs on the candidate commit.
 4. Run the commands below in a clean checkout. Inspect the file list and the
-   generated package. Include source, examples, notices and user guides.
-   Exclude development checkouts, JavaScript tools, benchmarks and fuzz output.
+   generated package. Include source, examples, Rust tests and their fixtures,
+   benchmarks, notices and user guides. Exclude development checkouts,
+   JavaScript tools, generated reports and fuzz output.
 
 ```sh
 git status --short

@@ -37,7 +37,7 @@ include a targeted case in [the live oracle](tools/compat/oracle.mjs).
 
 ```sh
 npm ci --prefix tools/compat --ignore-scripts
-cargo test --locked --test compat -- --ignored --nocapture
+cargo test --release --locked --test compat -- --ignored --nocapture
 npm run --prefix tools/compat drift
 npm ci --prefix tools/emoji --ignore-scripts
 npm test --prefix tools/emoji

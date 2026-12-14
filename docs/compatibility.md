@@ -13,7 +13,7 @@ the locked reference packages with Node.js 22 or newer and run the ignored test.
 
 ```sh
 npm ci --prefix tools/compat --ignore-scripts
-cargo test --locked --test compat -- --ignored --nocapture
+cargo test --release --locked --test compat -- --ignored --nocapture
 ```
 
 The live test streams cases, comparing the full recursive AST, all properties,
@@ -21,7 +21,7 @@ child order and `toString` output. Rust byte spans have no JavaScript equivalent
 The harness checks their UTF-8 boundaries, parent containment and sibling order
 separately. The JSON adapter lives exclusively in the test suite.
 
-The default stream contains 9,028 comparisons.
+The `live_differential` stream contains 9,028 comparisons by default.
 
 | Source | Cases |
 | --- | ---: |
@@ -35,10 +35,29 @@ stream. Set `MFM_DIFF_SEED` (nonzero unsigned 32-bit integer, default `5064269`)
 and `MFM_DIFF_CASES` (number of generated inputs) to replay or extend a run.
 The failure report includes the seed, index, input and nesting setting.
 
-On 2026-12-14, revision `bae4b66` matched all 1,000,836 ASTs and canonical
-strings with `MFM_DIFF_CASES=500000`, the default seed and
-`cargo test --release --locked --test compat -- --ignored --nocapture`.
+The second test, `live_token_boundaries`, uses a
+[fixed set of 105 tokens](../tools/compat/boundaries.mjs). It compares
+1,157,625 three-token combinations, 617,400 pairs in 14 surrounding
+contexts with four nesting settings, and 4,032 malformed examples near
+the upstream grammar budget. This gives 1,779,057 comparisons independent
+of the random seed. Both tests run in CI. To select just the smaller
+stream, append `live_differential` to the command above.
+
+On 2026-12-14 the parser from `bae4b66` matched all 2,779,893 ASTs and
+canonical strings with `MFM_DIFF_CASES=500000` and the default seed.
 The [emoji prefix suite](emoji.md) separately matched 3,376,917 cases.
+
+## Resource tests
+
+The same parser passed 8,192 cases for each of the
+[three properties](../tests/properties.rs) with `PROPTEST_CASES=8192`.
+Two Linux x86-64 libFuzzer runs with AddressSanitizer completed without
+crashes or timeouts. Each ran 500,000 iterations with `-max_len=8192`,
+`-timeout=10` and `-rss_limit_mb=1500` using cargo-fuzz 0.13.2 and Rust
+nightly `a27f10be2`. The raw parser seed was `619900766` and the structured
+seed was `646149541`. Both runs started with local evolving corpora.
+The [fuzzing instructions](../CONTRIBUTING.md#property-tests-and-fuzzing)
+describe how to start fresh runs from the checked-in seeds.
 
 ## Rebuild the official corpus
 
@@ -93,6 +112,12 @@ budgets nested attempts by UTF-16 input length. In 0.29.0,
 spends fewer attempts. The same inputs kept a final custom emoji as text in
 0.28.0 and parsed it as an emoji in 0.29.0. One also changed the number of
 recognized bold spans and the canonical serialization.
+
+In the separate boundary stream, 433 of 1,779,057 ASTs and 405 canonical
+strings changed between the two upstream versions. All these changes were
+in the 4,032 cases designed to exhaust the nesting budget. The three-token
+and wrapped-pair groups were unchanged. Run
+`node tools/compat/oracle.mjs --drift --boundaries` to compare these cases.
 
 Canonical serialization normalizes some spellings. For example, `***abc***`
 becomes `$[tada abc]` and `_abc_` becomes `<i>abc</i>`.
