@@ -93,13 +93,17 @@ impl<'a> Source<'a> {
                 }
                 let source = Self {
                     original: self.original,
-                    text: Cow::Borrowed(self.token(start, end)),
+                    text: Cow::Borrowed(&self.original[absolute..absolute + (end - start)]),
                     base: absolute,
                     lines,
                 };
                 return Ok(Some((source, skip_newline(text, next))));
             }
-            if !lines.is_empty() {
+            if lines.is_empty() {
+                // The second line is already known to exist. Leave room
+                // for a short continuation without copying the first line.
+                normalized.reserve((end - start + 1).max(64).min(text.len() - start));
+            } else {
                 normalized.push('\n');
             }
             lines.push(Line {

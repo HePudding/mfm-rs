@@ -357,7 +357,8 @@ fn run<'a>(input: &'a str, mut budget: Budget, simple: bool) -> Result<Vec<Node<
         if nested {
             budget.work(1)?;
         }
-        let mut token = if !nested || budget.nest(depth) {
+        let recognize = !nested || budget.nest(depth);
+        let mut token = if recognize {
             doc.token(&frame, pos, depth, simple, &mut budget)?
         } else {
             None
@@ -369,7 +370,16 @@ fn run<'a>(input: &'a str, mut budget: Budget, simple: bool) -> Result<Vec<Node<
             None => {
                 // A failed item boundary can occur in the middle of an
                 // ordinary run. Preserve the exact number of nest attempts.
-                let end = if nested && doc.failures.may_revisit(&frame, depth, pos) {
+                let end = if !recognize
+                    && !matches!(
+                        frame.kind,
+                        FrameKind::Center | FrameKind::Label(_) | FrameKind::Strike
+                    ) {
+                    // The nesting threshold stays in force until this frame
+                    // closes. Only its delimiter can interrupt literal text.
+                    let rest = &doc.src.text[pos..];
+                    pos + rest.find(frame.kind.closing()).unwrap_or(rest.len())
+                } else if nested && doc.failures.may_revisit(&frame, depth, pos) {
                     pos + doc.src.text[pos..].chars().next().unwrap().len_utf8()
                 } else {
                     literal_end(&doc.src.text, pos, simple)

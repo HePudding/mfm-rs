@@ -37,6 +37,7 @@ impl FrameKind<'_> {
         }
     }
 
+    #[inline]
     pub fn stops(&self, text: &str, pos: usize) -> bool {
         if pos == text.len() {
             return true;
@@ -44,7 +45,9 @@ impl FrameKind<'_> {
         match self {
             Self::Root | Self::Quote(_) => false,
             Self::Center => text[skip_newline(text, pos)..].starts_with("</center>"),
-            Self::Label(_) | Self::Strike if super::newline(text.as_bytes()[pos]) => true,
+            Self::Function(..) => text.as_bytes()[pos] == b']',
+            Self::Label(_) => matches!(text.as_bytes()[pos], b']' | b'\n' | b'\r'),
+            Self::Strike if super::newline(text.as_bytes()[pos]) => true,
             _ => text[pos..].starts_with(self.closing()),
         }
     }

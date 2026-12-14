@@ -288,14 +288,29 @@ fn balanced<const TAG: bool>(
     Ok(complete)
 }
 
+#[inline]
 pub(super) fn function<'a>(src: &Source<'a>, at: usize, budget: &mut Budget) -> Result<Token<'a>> {
     let text = &src.text;
-    let mut end = at + 2 + ascii_len(&text[at + 2..], word);
+    let end = at + 2 + ascii_len(&text[at + 2..], word);
     if end == at + 2 {
         return Ok(Token::Text(end));
     }
     budget.work(end - at)?;
     let name = src.token(at + 2, end);
+    match text.as_bytes().get(end) {
+        Some(b' ') => Ok(Token::Open(FrameKind::Function(name, Vec::new()), end + 1)),
+        Some(b'.') => function_with_args(src, name, end, budget),
+        _ => Ok(Token::Text(end)),
+    }
+}
+
+fn function_with_args<'a>(
+    src: &Source<'a>,
+    name: &'a str,
+    mut end: usize,
+    budget: &mut Budget,
+) -> Result<Token<'a>> {
+    let text = &src.text;
     let mut args = Vec::new();
     let mut positions = BTreeMap::new();
     let mut numeric = false;

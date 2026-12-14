@@ -187,7 +187,28 @@ impl Budget {
 
 #[cfg(test)]
 mod tests {
-    use super::utf16_len;
+    use super::{Budget, Parser, utf16_len};
+    use crate::{NodeKind, parser::run};
+
+    // Port of the three nest-budget checks from mfm-js v0.28.0
+    // test/core.ts (MIT, see licenses/mfm-js-MIT.txt).
+    #[test]
+    fn upstream_nested_attempt_budget() {
+        let input = "**<i>a</i>**";
+        for attempts in [0, 2, usize::MAX] {
+            let mut budget = Budget::new(&Parser::default(), input, false).unwrap();
+            budget.nested = attempts;
+            let nodes = run(input, budget, false).unwrap();
+            assert!(matches!(nodes[0].kind, NodeKind::Bold(_)));
+            let child = &nodes[0].children()[0];
+            if attempts == 0 {
+                assert!(matches!(&child.kind, NodeKind::Text(t) if t == "<i>a</i>"));
+            } else {
+                assert!(matches!(child.kind, NodeKind::Italic(_)));
+                assert!(matches!(&child.children()[0].kind, NodeKind::Text(t) if t == "a"));
+            }
+        }
+    }
 
     #[test]
     fn utf16_counts_include_astral_scalars_across_blocks() {
