@@ -1,4 +1,6 @@
-//! A borrowing parser for Misskey Flavored Markdown (MFM).
+//! An experimental borrowing parser for Misskey Flavored Markdown (MFM).
+//!
+//! **Experimental.** The public API may change in future minor releases.
 //!
 //! [`parse`] recognizes the full grammar. [`parse_simple`] recognizes emoji,
 //! literal `<plain>` sections and text. Both keep byte offsets into the original

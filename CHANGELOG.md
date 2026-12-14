@@ -3,7 +3,9 @@
 This project follows [Semantic Versioning](https://semver.org/).
 Upstream compatibility targets are recorded separately from crate versions.
 
-## Unreleased
+## 0.1.0 · Experimental · 2026-12-14
+
+First experimental release. The public API may change in future minor releases.
 
 ### Added
 

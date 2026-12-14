@@ -1,5 +1,9 @@
 # mfm-rs
 
+**实验性版本 · 0.1.0**
+
+后续次版本可能调整公共 API。需要固定解析行为时，建议锁定版本，升级前查看[变更日志](CHANGELOG.md)。
+
 [English](README.md) · [语法对照表](docs/design.md#syntax-map) · [兼容性报告](docs/compatibility.md) · [基准方法](docs/benchmarking.md)
 
 mfm-rs 是一个纯 Rust 的 Misskey Flavored Markdown（MFM）解析库。它能保留帖子中的嵌套结构、函数参数和原文位置，也支持遍历、编辑、序列化与纯文本提取。核心只使用 Rust 标准库，禁止 `unsafe`，运行时无需 JavaScript 或 UI 框架。
@@ -8,12 +12,14 @@ mfm-rs 是一个纯 Rust 的 Misskey Flavored Markdown（MFM）解析库。它�
 
 ## 安装与运行
 
-需要 Rust 1.86 或更高版本。首版发布至 crates.io 前，有仓库读取权限的用户可以直接使用 Git 依赖。
+需要 Rust 1.86 或更高版本。在 `Cargo.toml` 中添加实验性版本依赖。
 
 ```toml
 [dependencies]
-mfm-rs = { git = "https://github.com/HePudding/mfm-rs.git" }
+mfm-rs = "=0.1.0"
 ```
+
+直接从 Git 安装时，使用 `mfm-rs = { git = "https://github.com/HePudding/mfm-rs.git", tag = "v0.1.0" }`。
 
 Rust 代码中的包名使用下划线。
 

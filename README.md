@@ -1,5 +1,11 @@
 # mfm-rs
 
+**Experimental · 0.1.0**
+
+The public API may change in future minor releases. Pin the version if you
+need reproducible parsing behavior and review the [changelog](CHANGELOG.md)
+before upgrading.
+
 [中文文档](README.zh-CN.md) · [Syntax and design](docs/design.md) · [Compatibility](docs/compatibility.md) · [Benchmarks](docs/benchmarking.md)
 
 A pure Rust parser for **Misskey Flavored Markdown** (MFM). Parse a post,
@@ -14,15 +20,15 @@ include emoji sequences and the behavior of complex malformed input.
 
 ## Getting started
 
-Rust 1.86 or later is required. Until the first crates.io release, use the
-repository as a Git dependency with an account that can read it.
+Rust 1.86 or later is required. Add the experimental release to `Cargo.toml`.
 
 ```toml
 [dependencies]
-mfm-rs = { git = "https://github.com/HePudding/mfm-rs.git" }
+mfm-rs = "=0.1.0"
 ```
 
-Cargo imports the crate as `mfm_rs`.
+For a Git dependency, use `mfm-rs = { git = "https://github.com/HePudding/mfm-rs.git", tag = "v0.1.0" }`.
+Import the crate in Rust as `mfm_rs`.
 
 ```rust
 use mfm_rs::{NodeKind, ParseError, parse, to_plain_text, to_string, walk};

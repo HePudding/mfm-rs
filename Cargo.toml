@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.86"
 authors = ["HePudding"]
-description = "A borrowing, resource-bounded parser and serializer for Misskey Flavored Markdown"
+description = "Experimental Rust parser and serializer for Misskey Flavored Markdown with borrowed text and configurable resource limits"
 repository = "https://github.com/HePudding/mfm-rs"
 documentation = "https://docs.rs/mfm-rs"
 readme = "README.md"
@@ -16,6 +16,9 @@ include = [
     "/README.md", "/README.zh-CN.md", "/CHANGELOG.md", "/LICENSE", "/licenses/**",
 ]
 publish = ["crates-io"]
+
+[badges]
+maintenance = { status = "experimental" }
 
 [dev-dependencies]
 criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
