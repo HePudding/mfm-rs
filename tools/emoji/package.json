@@ -1,0 +1,12 @@
+{
+  "name": "mfm-rs-emoji",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "node generate.mjs",
+    "test": "node generate.mjs --check"
+  },
+  "devDependencies": {
+    "@misskey-dev/emoji-data": "17.0.3"
+  }
+}

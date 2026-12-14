@@ -1,0 +1,13 @@
+{
+  "name": "mfm-rs-compat",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "import": "node import.mjs",
+    "drift": "node oracle.mjs --drift"
+  },
+  "devDependencies": {
+    "mfm-js": "0.28.0",
+    "mfm-js-next": "npm:mfm-js@0.29.0"
+  }
+}

@@ -1,0 +1,32 @@
+[package]
+name = "mfm-rs"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.86"
+authors = ["HePudding"]
+description = "A borrowing, resource-bounded parser and serializer for Misskey Flavored Markdown"
+repository = "https://github.com/HePudding/mfm-rs"
+documentation = "https://docs.rs/mfm-rs"
+readme = "README.md"
+license = "MIT"
+keywords = ["misskey", "mfm", "fediverse", "markdown", "parser"]
+categories = ["parser-implementations", "text-processing"]
+include = ["src/**", "examples/**", "README.md", "README.zh-CN.md", "CHANGELOG.md", "LICENSE", "licenses/**"]
+
+[dev-dependencies]
+criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
+proptest = { version = "1.9", default-features = false, features = ["std"] }
+serde_json = "1"
+stats_alloc = "0.1.10"
+
+[[bench]]
+name = "mfm"
+harness = false
+
+[[bench]]
+name = "metrics"
+harness = false
+
+[[bench]]
+name = "allocations"
+harness = false
