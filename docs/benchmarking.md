@@ -1,5 +1,8 @@
 # Benchmarking mfm-rs
 
+The [Windows measurements](benchmarks/README.md) compare the first complete
+parser with the optimized implementation and include CSV data for each workload.
+
 Run from a repository checkout. Record the revision, `rustc -Vv`, target triple,
 OS, CPU, power settings and any `RUSTFLAGS`. Use the same machine and release
 profile for both revisions. Avoid simultaneous builds and other CPU-heavy work.
@@ -23,7 +26,9 @@ parsing across all inputs. Use `-- post/` to select all operations on one post.
 The `mfm` benchmark uses
 [Criterion](https://criterion-rs.github.io/book/user_guide/command_line_options.html)
 with regular expression filters. Save a baseline before a change, then run the
-comparison with the same target directory, corpus and flags.
+comparison with the same Criterion data directory, corpus and flags. If
+testing two checkouts, use separate Cargo target directories and set
+`CRITERION_HOME` to one shared absolute path for both runs.
 
 ```sh
 cargo bench --locked --bench mfm -- '^post/parse$' --save-baseline before

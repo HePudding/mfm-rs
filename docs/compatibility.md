@@ -35,6 +35,11 @@ stream. Set `MFM_DIFF_SEED` (nonzero unsigned 32-bit integer, default `5064269`)
 and `MFM_DIFF_CASES` (number of generated inputs) to replay or extend a run.
 The failure report includes the seed, index, input and nesting setting.
 
+On 2026-12-14, revision `bae4b66` matched all 1,000,836 ASTs and canonical
+strings with `MFM_DIFF_CASES=500000`, the default seed and
+`cargo test --release --locked --test compat -- --ignored --nocapture`.
+The [emoji prefix suite](emoji.md) separately matched 3,376,917 cases.
+
 ## Rebuild the official corpus
 
 [tests/compat/official.jsonl](../tests/compat/official.jsonl) derives from
@@ -45,8 +50,10 @@ exports and checks each original expectation before writing a fixture. It
 also checks the input and expected tree in the
 [nested link-label test](https://github.com/misskey-dev/mfm.js/blob/v0.28.0/test/parser.ts#L1242-L1253),
 whose body omits the final assertion. This gives 213 cases across 207 upstream
-tests, including the `inspect` and `extract` examples. Tests of private
-TypeScript parser combinators in `test/core.ts` are outside the public corpus.
+tests, including the `inspect` and `extract` examples. The three grammar-budget
+cases from [test/core.ts](https://github.com/misskey-dev/mfm.js/blob/v0.28.0/test/core.ts)
+also run as a [Rust unit test](../src/parser/limits.rs). The remaining tests
+in that file exercise private TypeScript combinators.
 
 ```sh
 git clone --depth 1 --branch v0.28.0 https://github.com/misskey-dev/mfm.js.git target/mfm.js
