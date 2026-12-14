@@ -3,8 +3,14 @@
 include!("emoji/table.rs");
 
 #[inline]
-pub(crate) fn possible_start(byte: u8) -> bool {
-    HEAD[usize::from(byte)] != 0
+pub(crate) const fn possible_start(byte: u8) -> bool {
+    HEAD[byte as usize] != 0
+}
+
+#[inline]
+pub(crate) fn possible_pair(first: u8, second: u8) -> bool {
+    let mask = MASKS[usize::from(HEAD[usize::from(first)])];
+    (mask >> (second & 63)) & 1 != 0
 }
 
 /// The Unicode alphabet is partitioned into blocks of 64 shared pages.
@@ -30,8 +36,7 @@ pub(crate) fn match_len(input: &str) -> usize {
         return 0;
     };
     // Reject common misses (ASCII digits and Japanese kana) before decoding.
-    let mask = MASKS[usize::from(HEAD[usize::from(first)])];
-    if (mask >> (second & 63)) & 1 == 0 {
+    if !possible_pair(first, second) {
         return 0;
     }
     let mut state = START;

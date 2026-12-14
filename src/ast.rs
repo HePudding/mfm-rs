@@ -39,12 +39,24 @@ pub struct Argument<'a> {
 }
 
 /// A syntax node. Its span is provenance and does not change on edits.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct Node<'a> {
     /// The original source range including markup.
     pub span: Span,
     /// The payload and any children.
     pub kind: NodeKind<'a>,
+}
+
+// Keep Vec::clone's generic machinery out of each recursive level. This
+// also keeps cloning deep parsed trees affordable on small debug stacks.
+impl Clone for Node<'_> {
+    fn clone(&self) -> Self {
+        let mut children = Vec::with_capacity(self.children().len());
+        for child in self.children() {
+            children.push(child.clone());
+        }
+        self.clone_with_children(children)
+    }
 }
 
 /// The five block and fifteen inline kinds of mfm-js 0.28.0.
@@ -132,6 +144,34 @@ pub enum NodeKind<'a> {
 }
 
 impl<'a> Node<'a> {
+    fn clone_with_children(&self, children: Vec<Node<'a>>) -> Self {
+        use NodeKind::*;
+        let kind = match &self.kind {
+            Quote(_) => Quote(children),
+            Center(_) => Center(children),
+            Bold(_) => Bold(children),
+            Small(_) => Small(children),
+            Italic(_) => Italic(children),
+            Strike(_) => Strike(children),
+            Plain(_) => Plain(children),
+            Link { silent, url, .. } => Link {
+                silent: *silent,
+                url: url.clone(),
+                children,
+            },
+            Fn { name, args, .. } => Fn {
+                name,
+                args: args.clone(),
+                children,
+            },
+            leaf => leaf.clone(),
+        };
+        Self {
+            span: self.span,
+            kind,
+        }
+    }
+
     /// Whether the node participates in block separation during serialization.
     pub fn is_block(&self) -> bool {
         use NodeKind::*;

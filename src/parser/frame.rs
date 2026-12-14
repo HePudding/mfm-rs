@@ -69,22 +69,20 @@ impl Failures {
         self.0.is_empty()
     }
 
-    fn word(&self, frame: &Frame<'_>, depth: usize, pos: usize) -> Option<u64> {
-        frame
-            .kind
-            .memo_index(depth)
+    fn word(&self, kind: &FrameKind<'_>, depth: usize, pos: usize) -> Option<u64> {
+        kind.memo_index(depth)
             .and_then(|index| self.0.iter().find(|(key, _)| *key == index))
             .and_then(|(_, bits)| bits.get(pos / 64))
             .copied()
     }
 
-    pub fn contains(&self, frame: &Frame<'_>, depth: usize, pos: usize) -> bool {
-        self.word(frame, depth, pos)
+    pub fn contains(&self, kind: &FrameKind<'_>, depth: usize, pos: usize) -> bool {
+        self.word(kind, depth, pos)
             .is_some_and(|word| word & (1 << (pos % 64)) != 0)
     }
 
     pub fn may_revisit(&self, frame: &Frame<'_>, depth: usize, pos: usize) -> bool {
-        !self.is_empty() && self.word(frame, depth, pos).is_some()
+        !self.is_empty() && self.word(&frame.kind, depth, pos).is_some()
     }
 
     pub fn remember(&mut self, frame: &Frame<'_>, depth: usize, pos: usize) {
@@ -124,7 +122,7 @@ pub(super) struct Frame<'a> {
     pub quota: usize,
     pub children: Vec<Node<'a>>,
     pending: usize,
-    gaps: Vec<Range<usize>>,
+    pub gaps: Vec<Range<usize>>,
 }
 
 impl<'a> Frame<'a> {
@@ -156,6 +154,7 @@ impl<'a> Frame<'a> {
     pub fn flush(&mut self, src: &Source<'a>, end: usize, budget: &mut Budget) -> Result<()> {
         if self.pending < end {
             budget.node()?;
+            self.reserve_single(src, end);
             self.children.push(Node {
                 span: src.span(self.pending, end),
                 kind: NodeKind::Text(src.slice(self.pending, end)),
@@ -163,6 +162,14 @@ impl<'a> Frame<'a> {
             self.pending = end;
         }
         Ok(())
+    }
+
+    // Vec::push normally reserves four elements. Most short bodies have
+    // exactly one child, and the delimiter tells us that before the push.
+    fn reserve_single(&mut self, src: &Source<'a>, end: usize) {
+        if self.children.is_empty() && self.kind.stops(&src.text, end) {
+            self.children.reserve_exact(1);
+        }
     }
 
     pub fn push(
@@ -175,6 +182,7 @@ impl<'a> Frame<'a> {
     ) -> Result<()> {
         self.flush(src, start, budget)?;
         budget.node()?;
+        self.reserve_single(src, end);
         self.children.push(Node {
             span: src.span(start, end),
             kind,

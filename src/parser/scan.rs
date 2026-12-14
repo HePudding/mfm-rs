@@ -2,6 +2,27 @@ use super::{Budget, FrameKind, Result, Source, Token, lex, line_begin, line_end,
 use crate::NodeKind;
 use std::ops::Range;
 
+/// Find a line boundary in byte blocks. CR and LF can never be inside
+/// a multi-byte scalar, so the result is always a valid string index.
+pub(super) fn line_len(text: &str) -> usize {
+    let bytes = text.as_bytes();
+    let mut start = 0;
+    for block in bytes.chunks_exact(32) {
+        let found = block
+            .iter()
+            .fold(0u8, |mask, &b| mask | u8::from(super::newline(b)));
+        if found != 0 {
+            break;
+        }
+        start += 32;
+    }
+    start
+        + bytes[start..]
+            .iter()
+            .position(|&b| super::newline(b))
+            .unwrap_or(bytes.len() - start)
+}
+
 /// Last scanned region for one state-independent terminator. Repeated
 /// unclosed openers inside the region can reuse its end.
 #[derive(Default)]
@@ -120,10 +141,7 @@ impl Scans {
     ) -> Result<Option<Token<'a>>> {
         let text = src.text.as_ref();
         let lang_start = at + 3;
-        let lang_end = lang_start
-            + text[lang_start..]
-                .find(['\r', '\n'])
-                .unwrap_or(text.len() - lang_start);
+        let lang_end = lang_start + line_len(&text[lang_start..]);
         budget.work(lang_end - at)?;
         if lang_end == text.len() {
             return Ok(None);
@@ -265,10 +283,7 @@ pub(super) fn search<'a>(
     if !line_begin(text, start) {
         return Ok(None);
     }
-    let end = start
-        + text[start..]
-            .find(['\r', '\n'])
-            .unwrap_or(text.len() - start);
+    let end = start + line_len(&text[start..]);
     budget.work(end - start)?;
     let content = src.token(start, end);
     // Both Japanese and English button spellings occupy six UTF-8 bytes.

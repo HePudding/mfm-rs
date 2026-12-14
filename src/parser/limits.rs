@@ -105,6 +105,25 @@ pub(super) struct Budget {
     nested: usize,
 }
 
+// Each leading byte represents one UTF-16 unit, with one extra unit for
+// four-byte scalars. Bounded partial sums let LLVM vectorize the count.
+fn utf16_len(input: &str) -> usize {
+    if input.is_ascii() {
+        return input.len();
+    }
+    input
+        .as_bytes()
+        .chunks(64)
+        .map(|chunk| {
+            let count: u8 = chunk
+                .iter()
+                .map(|&b| u8::from(b & 0xc0 != 0x80) + u8::from(b >= 0xf0))
+                .sum();
+            usize::from(count)
+        })
+        .sum()
+}
+
 impl Budget {
     fn new(parser: &Parser, input: &str, simple: bool) -> Result<Self> {
         if input.len() > parser.max_bytes {
@@ -117,11 +136,7 @@ impl Budget {
         let nested = if simple {
             0
         } else {
-            input
-                .encode_utf16()
-                .count()
-                .saturating_mul(20)
-                .saturating_add(1000)
+            utf16_len(input).saturating_mul(20).saturating_add(1000)
         };
         Ok(Self {
             nodes_left: parser.max_nodes,
@@ -165,7 +180,20 @@ impl Budget {
         if self.nested > 0 && text.len() > 1 {
             self.nested = self
                 .nested
-                .saturating_sub(text.encode_utf16().count().saturating_sub(1));
+                .saturating_sub(utf16_len(text).saturating_sub(1));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::utf16_len;
+
+    #[test]
+    fn utf16_counts_include_astral_scalars_across_blocks() {
+        for prefix in 0..64 {
+            let s = "a".repeat(prefix) + &"β漢🙂\u{fe0f}".repeat(128);
+            assert_eq!(utf16_len(&s), s.encode_utf16().count());
         }
     }
 }

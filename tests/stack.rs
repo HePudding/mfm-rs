@@ -15,6 +15,8 @@ fn maximum_depth_fits_a_small_thread_stack() {
                 assert!(!to_string(&tree).is_empty());
                 Check.visit(&tree);
                 visit_mut(&mut tree, |_| {});
+                let copy = tree.clone();
+                assert_eq!(to_string(&tree), to_string(&copy));
             }
         })
         .unwrap()

@@ -156,7 +156,11 @@ impl<'a> Document<'a> {
             b'h' if enabled => return lex::url(src, at, depth, budget),
             _ => return Ok(None),
         };
-        Ok(Some(Token::Open(kind, at + width)))
+        let body = at + width;
+        if matches!(kind, Label(_)) && self.failures.contains(&kind, depth + 1, body) {
+            return Ok(None);
+        }
+        Ok(Some(Token::Open(kind, body)))
     }
 
     fn close(
@@ -166,7 +170,7 @@ impl<'a> Document<'a> {
         depth: usize,
         budget: &mut Budget,
     ) -> Result<Option<(usize, Cow<'a, str>)>> {
-        if pos == frame.body || self.failures.contains(frame, depth, pos) {
+        if pos == frame.body || self.failures.contains(&frame.kind, depth, pos) {
             return Ok(None);
         }
         let text = &self.src.text;
@@ -193,25 +197,58 @@ impl<'a> Document<'a> {
     }
 }
 
-// Always consume the first character after a miss. Subsequent bytes can be
-// scanned without decoding until a grammar lead, delimiter or line boundary.
+#[derive(Clone, Copy)]
+enum Lead {
+    Text,
+    Syntax,
+    Emoji,
+    Http,
+}
+
+// Gather possible grammar leads at compile time. Only ASCII and UTF-8
+// leading bytes can end a run, so we can skip continuation bytes directly.
+const fn leads(simple: bool) -> [Lead; 256] {
+    let mut table = [Lead::Text; 256];
+    let mut i = 0;
+    while i < 256 {
+        let b = i as u8;
+        table[i] = match b {
+            b'<' | b':' => Lead::Syntax,
+            b'h' if !simple => Lead::Http,
+            b'\r' | b'\n' | b'_' | b'`' | b'\\' | b'~' | b'$' | b'@' | b'[' | b']' | b'?'
+            | b'*' | b'#'
+                if !simple =>
+            {
+                Lead::Syntax
+            }
+            _ if emoji::possible_start(b) => Lead::Emoji,
+            _ => Lead::Text,
+        };
+        i += 1;
+    }
+    table
+}
+
+static FULL: [Lead; 256] = leads(false);
+static SIMPLE: [Lead; 256] = leads(true);
+
 fn literal_end(text: &str, pos: usize, simple: bool) -> usize {
     let bytes = text.as_bytes();
     if !simple && newline(bytes[pos]) {
         return pos + 1;
     }
+    let table = if simple { &SIMPLE } else { &FULL };
     let mut end = pos + 1;
     while end < bytes.len() {
         let b = bytes[end];
-        if emoji::possible_start(b)
-            || matches!(b, b'<' | b':')
-            || (!simple
-                && (matches!(
-                    b,
-                    b'\r' | b'\n' | b'_' | b'`' | b'\\' | b'~' | b'$' | b'@' | b'[' | b']' | b'?'
-                ) || (b == b'h' && bytes.get(end + 1) == Some(&b't'))))
-        {
-            break;
+        match table[usize::from(b)] {
+            Lead::Text => {}
+            Lead::Http if bytes.get(end + 1) != Some(&b't') => {}
+            Lead::Emoji
+                if !bytes
+                    .get(end + 1)
+                    .is_some_and(|&next| emoji::possible_pair(b, next)) => {}
+            _ => break,
         }
         end += 1;
     }
@@ -224,14 +261,18 @@ fn run<'a>(input: &'a str, mut budget: Budget, simple: bool) -> Result<Vec<Node<
     // mfm-js keys failed parses by the logical input string. Repeated
     // quotations share those failures, but never share source positions.
     let mut quote_failures = BTreeMap::new();
+    // The first suspended frame stays on the stack. A post with only one
+    // level of formatting needs no heap storage for the parser stack.
+    let mut root = None;
     let mut parents = Vec::new();
+    let mut spare_gaps = Vec::new();
     let mut frame = Frame::new(FrameKind::Root, 0, 0, false, &budget);
     let mut pos = 0;
 
     loop {
-        let depth = parents.len();
-        if frame.kind.stops(&doc.src.text, pos) || doc.failures.contains(&frame, depth, pos) {
-            let Some(mut parent): Option<Frame<'a>> = parents.pop() else {
+        let depth = parents.len() + usize::from(root.is_some());
+        if frame.kind.stops(&doc.src.text, pos) || doc.failures.contains(&frame.kind, depth, pos) {
+            let Some(mut parent): Option<Frame<'a>> = parents.pop().or_else(|| root.take()) else {
                 frame.flush(&doc.src, pos, &mut budget)?;
                 return Ok(frame.children);
             };
@@ -304,11 +345,18 @@ fn run<'a>(input: &'a str, mut budget: Budget, simple: bool) -> Result<Vec<Node<
                     parent.consumed(start, pos);
                 }
             }
+            if frame.gaps.capacity() > spare_gaps.capacity() {
+                frame.gaps.clear();
+                spare_gaps = frame.gaps;
+            }
             frame = parent;
             continue;
         }
 
         let nested = !frame.kind.full();
+        if nested {
+            budget.work(1)?;
+        }
         let mut token = if !nested || budget.nest(depth) {
             doc.token(&frame, pos, depth, simple, &mut budget)?
         } else {
@@ -317,7 +365,7 @@ fn run<'a>(input: &'a str, mut budget: Budget, simple: bool) -> Result<Vec<Node<
         if token.is_none() && !nested && !simple {
             token = scan::search(&doc.src, pos, &mut budget)?;
         }
-        match token {
+        let (kind, body) = match token {
             None => {
                 // A failed item boundary can occur in the middle of an
                 // ordinary run. Preserve the exact number of nest attempts.
@@ -328,39 +376,46 @@ fn run<'a>(input: &'a str, mut budget: Budget, simple: bool) -> Result<Vec<Node<
                 };
                 if nested {
                     budget.literal_tail(&doc.src.text[pos..end]);
-                    budget.work(end - pos)?;
+                    budget.work(end - pos - 1)?;
                 }
                 pos = end;
+                continue;
             }
             Some(Token::Text(end)) => {
                 frame.consumed(pos, end);
                 pos = end;
+                continue;
             }
             Some(Token::Node(kind, end)) => {
                 frame.push(&doc.src, pos, end, kind, &mut budget)?;
                 pos = end;
+                continue;
             }
-            Some(Token::Open(kind, body)) => {
-                let label = frame.in_label || matches!(kind, FrameKind::Label(_));
-                parents.push(frame);
-                frame = Frame::new(kind, pos, body, label, &budget);
-                pos = body;
-            }
+            Some(Token::Open(kind, body)) => (kind, body),
             Some(Token::Quote(source, end)) => {
                 quotes.push(doc);
-                parents.push(frame);
                 doc = Document::new(source);
                 if let Some(cached) = quote_failures.remove(doc.src.text.as_ref()) {
                     doc.failures = cached;
                 }
-                frame = Frame::new(FrameKind::Quote(end), pos, 0, false, &budget);
-                pos = if budget.nest(depth + 1) {
-                    0
-                } else {
-                    budget.literal_tail(&doc.src.text);
-                    doc.src.text.len()
-                };
+                (FrameKind::Quote(end), 0)
             }
+        };
+        let label = frame.in_label || matches!(kind, FrameKind::Label(_));
+        if depth == 0 {
+            root = Some(frame);
+        } else {
+            parents.push(frame);
         }
+        frame = Frame::new(kind, pos, body, label, &budget);
+        if matches!(frame.kind, FrameKind::Label(_) | FrameKind::Center) {
+            frame.gaps = std::mem::take(&mut spare_gaps);
+        }
+        pos = if matches!(frame.kind, FrameKind::Quote(_)) && !budget.nest(depth + 1) {
+            budget.literal_tail(&doc.src.text);
+            doc.src.text.len()
+        } else {
+            body
+        };
     }
 }

@@ -159,6 +159,29 @@ pub(super) fn scheme(text: &str) -> Option<usize> {
     }
 }
 
+#[inline]
+fn url_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric()
+        || matches!(
+            b,
+            b'.' | b','
+                | b'_'
+                | b'/'
+                | b':'
+                | b'%'
+                | b'#'
+                | b'@'
+                | b'$'
+                | b'&'
+                | b'?'
+                | b'!'
+                | b'~'
+                | b'='
+                | b'+'
+                | b'-'
+        )
+}
+
 pub(super) fn url<'a>(
     src: &Source<'a>,
     at: usize,
@@ -169,7 +192,13 @@ pub(super) fn url<'a>(
         return Ok(None);
     };
     let start = at + len;
-    let end = balanced::<false>(&src.text, start, depth, budget)?;
+    // Only switch to the balanced scanner when an opening bracket appears.
+    let prefix = ascii_len(&src.text[start..], url_byte);
+    budget.work(prefix)?;
+    let mut end = start + prefix;
+    if matches!(src.text.as_bytes().get(end), Some(b'(' | b'[')) {
+        end = balanced::<false>(&src.text, end, depth, budget)?;
+    }
     if end == start {
         return Ok(None);
     }
@@ -246,26 +275,7 @@ fn balanced<const TAG: bool>(
                 if level != 0 && ch.len_utf16() == 2 {
                     budget.nest(depth + level);
                 }
-            } else if !ch.is_ascii_alphanumeric()
-                && !matches!(
-                    ch,
-                    '.' | ','
-                        | '_'
-                        | '/'
-                        | ':'
-                        | '%'
-                        | '#'
-                        | '@'
-                        | '$'
-                        | '&'
-                        | '?'
-                        | '!'
-                        | '~'
-                        | '='
-                        | '+'
-                        | '-'
-                )
-            {
+            } else if !ch.is_ascii() || !url_byte(ch as u8) {
                 break;
             }
         }

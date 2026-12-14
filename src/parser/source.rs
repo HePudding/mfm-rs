@@ -82,10 +82,7 @@ impl<'a> Source<'a> {
         let mut normalized = String::new();
         loop {
             let start = at + 1 + space(&text[at + 1..]);
-            let end = start
-                + text[start..]
-                    .find(['\r', '\n'])
-                    .unwrap_or(text.len() - start);
+            let end = start + super::scan::line_len(&text[start..]);
             budget.work(end - at)?;
             let next = skip_newline(text, end);
             let more = text.as_bytes().get(next) == Some(&b'>');
